@@ -1,0 +1,127 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 25px;
+  position: relative;
+  background: #155ee8;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #ffffff;
+}
+
+.background-video {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.background-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.guide-window {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(760px, calc(100vw - 48px));
+  min-height: 390px;
+  display: grid;
+  place-items: center;
+  padding: 50px 35px;
+  border-radius: 28px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #126a89 0%, #3ec1b8 100%);
+  box-shadow: 0 18px 45px rgba(18, 106, 137, 0.3);
+}
+
+.guide-content {
+  width: 100%;
+  text-align: center;
+}
+
+.guide-content h1 {
+  margin: 0 0 24px;
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.15;
+  font-weight: 800;
+  text-shadow: 0 2px 10px rgba(7, 82, 143, 0.18);
+}
+
+.guide-content h1 span {
+  display: block;
+}
+
+.guide-question {
+  margin: 0 0 34px;
+  font-size: clamp(20px, 2.5vw, 28px);
+  font-weight: 400;
+}
+
+.guide-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.guide-button {
+  min-height: 92px;
+  padding: 18px 24px;
+  border: 0;
+  border-radius: 20px;
+  color: #ffffff;
+  font: 700 clamp(25px, 2vw, 32px) Arial, Helvetica, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(5, 78, 130, 0.24);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.guide-button--left {
+  background: linear-gradient(135deg, #3ec1b8 0%, #126a89 100%);
+}
+
+.guide-button--right {
+  background: linear-gradient(135deg, #126a89 0%, #3ec1b8 100%);
+}
+
+.guide-button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(5, 78, 130, 0.32);
+}
+
+.guide-button:active {
+  transform: translateY(0);
+}
+
+.guide-button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 4px;
+}
+
+@media (max-width: 620px) {
+  body {
+    padding: 14px;
+  }
+
+  .guide-window {
+    min-height: 430px;
+    padding: 34px 22px;
+  }
+
+  .guide-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-button {
+    min-height: 74px;
+  }
+}
+
