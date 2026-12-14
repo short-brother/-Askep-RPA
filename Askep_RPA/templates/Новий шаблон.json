@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "screen": null,
+  "templates": [
+    {
+      "id": "a8d9faf63811",
+      "name": "Новий шаблон",
+      "expanded": true,
+      "screen": null,
+      "actions": [],
+      "children": []
+    }
+  ],
+  "order": 0
+}

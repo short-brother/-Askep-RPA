@@ -1,0 +1,6 @@
+flet
+pyautogui
+pynput
+pyperclip
+Pillow
+opencv-python
