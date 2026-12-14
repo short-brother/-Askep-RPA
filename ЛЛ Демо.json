@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "screen": null,
+  "templates": [
+    {
+      "id": "cb76f002c779",
+      "name": "ЛЛ Демо",
+      "expanded": true,
+      "screen": [
+        1920,
+        1080
+      ],
+      "actions": [
+        {
+          "id": "e1afbc4a0ae4",
+          "name": "",
+          "type": "paste",
+          "text": "ЦЕФЕПІМ порошок 1 флакон містить цефепіму гідрохлориду еквівалентно цефепіму 1000 мг",
+          "key": "",
+          "x": 204,
+          "y": 551,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "3d88b4e79c6a",
+          "name": "",
+          "type": "key",
+          "text": "",
+          "key": "enter",
+          "x": null,
+          "y": null,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "4baf17239d00",
+          "name": "",
+          "type": "paste",
+          "text": "ДИКЛОФЕНАК-ЗДОРОВ'Я розчин для ін'єкцій 1 мл розчину містить диклофенаку натрію 25 мг",
+          "key": "",
+          "x": 204,
+          "y": 593,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "526168b6af53",
+          "name": "",
+          "type": "key",
+          "text": "",
+          "key": "enter",
+          "x": null,
+          "y": null,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "54f95f0e326c",
+          "name": "",
+          "type": "paste",
+          "text": "ЛІНЕКС ФОРТЕ® капсули 1 капсула містить суміш пробіотиків: Lactobacillus acidophilus – не менше 1х109 КУО (приблизно 25,74 мг), Bifidobacterium animalis subsp. lactis – не менше 1х109 КУО (приблизно 3,06 мг)",
+          "key": "",
+          "x": 205,
+          "y": 630,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "018f26dd4d6c",
+          "name": "",
+          "type": "key",
+          "text": "",
+          "key": "enter",
+          "x": null,
+          "y": null,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "3e147b4fc81d",
+          "name": "",
+          "type": "paste",
+          "text": "СЕПТАНЕСТ З АДРЕНАЛІНОМ 1/100 000 розчин для ін'єкцій 1 мл розчину (1 картридж) містить артикаїну гідрохлориду 40 мг, адреналіну тартрату у перерахуванні на адреналін 0,01 мг;/1,7 мл розчину (1 картридж) містить артикаїну гідрохлориду 68 мг, адреналіну тартрату у перерахуванні на адреналін 0,017 мг",
+          "key": "",
+          "x": 205,
+          "y": 665,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "01db4cbce5a1",
+          "name": "",
+          "type": "key",
+          "text": "",
+          "key": "enter",
+          "x": null,
+          "y": null,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "b0c5bd8fa60c",
+          "name": "",
+          "type": "paste",
+          "text": "ХЛОРГЕКСИДИН розчин для зовнішнього застосування 100 мл розчину містить розчину хлоргексидину глюконату (20 %) – 0,25 мл",
+          "key": "",
+          "x": 205,
+          "y": 701,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "689e532600e5",
+          "name": "",
+          "type": "key",
+          "text": "",
+          "key": "enter",
+          "x": null,
+          "y": null,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "3d8e45c0434b",
+          "name": "",
+          "type": "paste",
+          "text": "в\\в 2р\\д N10",
+          "key": "",
+          "x": 493,
+          "y": 551,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "546e6e72111f",
+          "name": "",
+          "type": "paste",
+          "text": "2р\\д per os",
+          "key": "",
+          "x": 492,
+          "y": 590,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "f34da5d96b9f",
+          "name": "",
+          "type": "paste",
+          "text": "2р\\д per os N10",
+          "key": "",
+          "x": 492,
+          "y": 627,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "848fc7d8bad1",
+          "name": "",
+          "type": "paste",
+          "text": "для м\\а",
+          "key": "",
+          "x": 492,
+          "y": 662,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "f5740037a171",
+          "name": "",
+          "type": "paste",
+          "text": "для зовнішнього застосування 3р\\д",
+          "key": "",
+          "x": 493,
+          "y": 695,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "bbd724715cfc",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 715,
+          "y": 543,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "ffc5b223c324",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 762,
+          "y": 543,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "bdcc9e74aeaa",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 810,
+          "y": 542,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "81d594889662",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 858,
+          "y": 542,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "55bffa9cc1ac",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 905,
+          "y": 543,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "0b94fa2394c4",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 716,
+          "y": 577,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "16884134edcb",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 761,
+          "y": 577,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "c97d23be8274",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 811,
+          "y": 578,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "2a932abaa9f9",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 715,
+          "y": 610,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "4b342f5ef484",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 762,
+          "y": 610,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "8e6fcb69c800",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 810,
+          "y": 612,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "2c21664de5ff",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 856,
+          "y": 611,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "d895cd4520bc",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 904,
+          "y": 610,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "036fd84b1e97",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 715,
+          "y": 646,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "eac4e6e5db39",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 715,
+          "y": 682,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "5a379bcf79c2",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 763,
+          "y": 681,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "bb2d19a4af8c",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 809,
+          "y": 683,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "afe8e84ec05d",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 858,
+          "y": 682,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "c135e48b6fa7",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 905,
+          "y": 680,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "141cd2a4f9d1",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 955,
+          "y": 682,
+          "x2": null,
+          "y2": null
+        },
+        {
+          "id": "5f5e4dde0743",
+          "name": "",
+          "type": "click",
+          "text": "",
+          "key": "",
+          "x": 1000,
+          "y": 683,
+          "x2": null,
+          "y2": null
+        }
+      ],
+      "children": []
+    }
+  ]
+}
