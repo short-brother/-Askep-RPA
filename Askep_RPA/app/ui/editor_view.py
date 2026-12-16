@@ -6,7 +6,7 @@ import logging
 import flet as ft
 
 from app import imaging
-from app.models import (ACTION_CLICK, ACTION_DRAG, ACTION_KEY, ACTION_PASTE,
+from app.models import (ACTION_CLICK, ACTION_CONDITION, ACTION_DRAG, ACTION_KEY, ACTION_PASTE,
                         ACTION_SHORT_TITLES, ACTION_TITLES, CONTROL_MANUAL, LOCATOR_IMAGE,
                         LOCATOR_MARKER, Action, Template, find_action_list, move_action, move_group,
                         normalize_key, restrict_tree, slot_numbers,
@@ -23,7 +23,19 @@ IND = 30               # відступ дочірньої дії (гілки)
 DOTS_W = 34            # три крапки праворуч від картки
 MENU_W = 204           # ширина меню дії (праворуч від крапок)
 MENU_IMAGE_H = 96      # висота рядка дії, коли відкрито меню способу «зображення»
+COND_IND = 14          # додатковий відступ карток-умов праворуч (гілка «розходиться» перед ними)
+PLUS_DROP = 2          # центр «+» між діями лежить на 2 px нижче межі рядків: рівно посередині між стрілками
+PIECE_UP = 11 - PLUS_DROP      # скільки px кнопки (висота 22) лежить над межею рядків
+PIECE_DOWN = 22 - PIECE_UP     # і скільки під нею
 PANEL_W = 392          # скільки місця займає панель налаштувань, коли вона відкрита
+
+
+def _delay_text(ms: int) -> str:
+    return f"{ms / 1000:g} с".replace(".", ",") if ms >= 1000 else f"{ms} мс"
+
+
+def _same_group(a: Action, b: Action) -> bool:
+    return a.type == ACTION_CONDITION and b.type == ACTION_CONDITION and a.group == b.group
 
 
 class EditorView:
@@ -109,7 +121,7 @@ class EditorView:
     def render(self) -> None:
         """Перебудовує вміст (після зміни структури: додали, видалили, змінили тип...)."""
         rows = self._rows()
-        items = [self._action_item(i, r) for i, r in enumerate(rows)]
+        items = [self._action_item(i, r, rows) for i, r in enumerate(rows)]
         if self.list_view is None and rows:
             view = widgets.reorderable_scroll(items, self._on_reorder, header=self._header(),
                                               footer=self._plus_row())
@@ -200,25 +212,43 @@ class EditorView:
 
     # --------------------------------------------------------------- рядки дій
     def _rows(self) -> list[dict]:
-        """Плоский перелік дій у порядку виконання: {action, depth, number, lasts}.
-        lasts[j] - чи є предок (або сама дія) на рівні j останнім у своєму списку."""
+        """Плоский перелік дій у порядку виконання: {action, depth, number, lasts, run, top}.
+        lasts[j] - чи є предок (або сама дія) на рівні j останнім у своєму списку;
+        run - спільний ідентифікатор сусідніх умов однієї групи; top - верх рядка в списку."""
         rows: list[dict] = []
         numbers = iter(slot_numbers(self.actions))
+        counter = [0]
 
         def visit(items: list[Action], depth: int, lasts: list[bool]) -> None:
+            run = None
+            previous = None
             for i, a in enumerate(items):
                 chain = lasts + [i == len(items) - 1]
-                rows.append({"action": a, "depth": depth, "number": next(numbers), "lasts": chain})
+                if a.type == ACTION_CONDITION:
+                    if previous is None or previous.type != ACTION_CONDITION \
+                            or previous.group != a.group:
+                        counter[0] += 1
+                        run = counter[0]
+                    this_run = run
+                else:
+                    this_run = None
+                rows.append({"action": a, "depth": depth, "number": next(numbers),
+                             "lasts": chain, "run": this_run})
+                previous = a
                 visit(a.children, depth + 1, chain)
 
         visit(self.actions, 0, [])
+        top = 0
+        for row in rows:
+            row["top"] = top
+            top += self._item_height(row["action"])
         return rows
 
     def _menu_height(self, a: Action) -> int:
         """Скільки висоти потребує відкрите меню (у режимі «рухомий квадрат» воно вміщається в рядок)."""
         if a.id not in self.menu_open:
             return 0
-        return MENU_IMAGE_H if a.uses_image else theme.ACT_H
+        return MENU_IMAGE_H if (a.uses_image and a.type != ACTION_CONDITION) else theme.ACT_H
     def _item_height(self, a: Action) -> int:
         return max(theme.ACT_H, self._menu_height(a))
     def _row_top(self, index: int) -> int:
@@ -231,14 +261,19 @@ class EditorView:
         items = [self._action_item(i, r) for i, r in enumerate(rows)]
         return ft.Container(content=widgets.reorderable(items, self._on_reorder, height),
                             width=self.row_w, height=max(1, height))
-    def _action_item(self, index: int, row: dict) -> ft.Control:
+    def _action_item(self, index: int, row: dict, rows: list[dict]) -> ft.Control:
         a: Action = row["action"]
         depth: int = row["depth"]
         number: int = row["number"]
-        card_w = self.card_w - depth * IND
+        is_cond = a.type == ACTION_CONDITION
+        shift = COND_IND if is_cond else 0           # картки умов трохи правіше
+        card_w = self.card_w - depth * IND - shift
         item_h = self._item_height(a)
         compact = card_w < 400
-        label = f"Дія {number}" + (" · мануально" if a.control == CONTROL_MANUAL else "")
+        label = f"Дія {number}" + (" · мануально" if a.control == CONTROL_MANUAL else "") \
+            + (f" · ⏱ {_delay_text(a.delay_ms)}" if a.delay_ms is not None else "") \
+            + (f" · conf {a.confidence:g}".replace(".", ",")
+               if a.uses_image and a.confidence is not None else "")
         bird = widgets.tag_pair(label, str(number + 1)) if a.type == ACTION_DRAG \
             else widgets.tag(label)
 
@@ -248,6 +283,9 @@ class EditorView:
             parts.append(ft.Container(expand=True))
         else:
             parts.append(self._value_field(a, index))
+            if is_cond:
+                parts.append(widgets.plus_button(lambda e, act=a: self.add_child(act),
+                                                 "Додати дочірню дію цієї умови"))
             parts.append(widgets.delete_button(lambda e, act=a: self._delete(act)))
             parts.append(self._locator_button(a))
             parts.append(widgets.check_button(
@@ -259,41 +297,145 @@ class EditorView:
         mid = 10 + (theme.ACT_H - 6 - 10) // 2        # середина картки по вертикалі
         gw = GUTTER + depth * IND
         layers: list[ft.Control] = [
-            ft.Container(content=self._gutter(row, item_h, mid), left=0, top=0),
-            ft.Container(content=card, left=gw, top=0),
-            ft.Container(
-                content=widgets.square_button(
-                    Icons.ADD, theme.BLUE, theme.GRAY,
-                    lambda e, act=a: self.insert_before(act), "Додати дію перед цією",
-                    size=22, icon_size=15),
-                bgcolor="white", border_radius=7, left=depth * IND + 2, top=1),
+            ft.Container(content=self._gutter(row, rows, item_h, mid), left=0, top=0),
+            ft.Container(content=card, left=gw + shift, top=0),
             ft.Container(content=widgets.dots_button(
                 lambda e, act=a: self._toggle_menu(act), active=a.id in self.menu_open),
-                left=gw + card_w + 2, top=mid - 18)]
+                left=gw + shift + card_w + 2, top=mid - 18)]
+        # «+» між діями: верхня частина (14 px) лежить внизу попереднього рядка, нижня (8 px) - угорі цього,
+        # тож кнопка стоїть рівно посередині проміжку між квадратами-діями
+        if index == 0:
+            layers.append(self._plus_piece(rows, 0, "full"))
+        elif self._plus_spec(rows, index) is not None:
+            layers.append(self._plus_piece(rows, index, "down"))
+        if index + 1 < len(rows) and self._plus_spec(rows, index + 1) is not None:
+            layers.append(self._plus_piece(rows, index + 1, "up", item_h))
         if a.id in self.menu_open:
-            layers.append(ft.Container(content=self._menu(a), left=gw + card_w + DOTS_W, top=0))
-        return ft.Container(key=a.id, height=item_h,
+            layers.append(ft.Container(content=self._menu(a), left=gw + shift + card_w + DOTS_W, top=0))
+        return ft.Container(key=widgets.item_key(a.id), height=item_h,
                             content=ft.Stack(layers, width=self.row_w, height=item_h))
 
-    def _gutter(self, row: dict, item_h: int, mid: int) -> ft.Control:
-        """Лінії гілки ліворуч від картки (стовбури предків, коліно до цієї дії, стовбур її гілки)."""
-        a, depth, lasts = row["action"], row["depth"], row["lasts"]
+    def _plus_spec(self, rows: list[dict], i: int):
+        """Що робить «+» перед рядком i: (x, обробник, підказка) або None, якщо перед цим рядком кнопки немає.
+        У групі умов лишається ОДНА кнопка (перед останньою умовою): вона додає ще одну умову в кінець групи."""
+        row = rows[i]
+        a, depth = row["action"], row["depth"]
+        if a.type == ACTION_CONDITION:
+            found = find_action_list(self.actions, a.id)
+            if found is not None:
+                source, index = found
+                if index > 0 and _same_group(source[index - 1], a):          # не перша умова групи
+                    last = index + 1 >= len(source) or not _same_group(a, source[index + 1])
+                    if not last:
+                        return None
+                    return (depth * IND + 16, lambda e, act=a: self.append_condition_after(act),
+                            "Додати ще одну умову до цієї групи")
+        return (depth * IND + 2, lambda e, act=a: self.insert_before(act), "Додати дію перед цією")
+
+    def _plus_piece(self, rows: list[dict], i: int, part: str, prev_h: int = 0) -> ft.Control:
+        """part: full - кнопка цілком (перед першим рядком). Між рядками центр кнопки стоїть на PLUS_DROP px
+        нижче межі - рівно посередині між стрілками двох сусідніх карток; кнопка розрізана по межі:
+        up - верхні PIECE_UP px (внизу попереднього рядка, висота якого prev_h), down - решта вгорі цього."""
+        x, handler, tip = self._plus_spec(rows, i)
+        button = ft.Container(content=widgets.square_button(
+            Icons.ADD, theme.BLUE, theme.GRAY, handler, tip, size=22, icon_size=15),
+            bgcolor="white", border_radius=7, width=22, height=22)
+        if part == "full":
+            return ft.Container(content=button, left=x, top=1)
+        height, offset, top = (PIECE_DOWN, -PIECE_UP, 0) if part == "down" \
+            else (PIECE_UP, 0, prev_h - PIECE_UP)
+        clip = getattr(ft, "ClipBehavior", None)
+        piece = ft.Stack([ft.Container(content=button, left=0, top=offset)], width=22, height=height)
+        try:
+            if clip is not None:
+                piece.clip_behavior = clip.HARD_EDGE
+        except Exception:
+            pass
+        return ft.Container(content=piece, width=22, height=height, left=x, top=top)
+
+    # ------ лінії гілок: спершу вся геометрія дерева в абсолютних координатах, потім нарізка по рядках
+    def _geometry(self, rows: list[dict]) -> dict:
+        """{"v": [(x, y0, y1)], "h": [(x0, x1, y)], "arrows": [(left, y)]} для всього дерева дій.
+
+        * стовбур списку тягнеться від початку гілки до «ліктя» останнього елемента (на верхньому рівні -
+          до кінця переліку, де стоїть «+» додавання дії);
+        * група умов: від стовбура відходить одна горизонталь до спільної вертикалі, що охоплює всі умови
+          групи разом з їхніми дочірніми рядками, а від неї до кожної умови веде своя стрілка."""
+        by_id = {r["action"].id: r for r in rows}
+        total = sum(self._item_height(r["action"]) for r in rows)
+        mid = self._card_mid()
+        geom = {"v": [], "h": [], "arrows": []}
+
+        def mid_of(action: Action) -> int:
+            return by_id[action.id]["top"] + mid
+
+        def visit(items: list[Action], depth: int, start: int) -> None:
+            own_x = depth * IND
+            trunk_x = own_x + 13
+            anchor = start
+            i = 0
+            while i < len(items):
+                a = items[i]
+                if a.type == ACTION_CONDITION:
+                    members = [a]
+                    while i + len(members) < len(items) and _same_group(members[-1], items[i + len(members)]):
+                        members.append(items[i + len(members)])
+                    conn = own_x + 27                                  # спільна вертикаль групи
+                    first_mid, last_mid = mid_of(members[0]), mid_of(members[-1])
+                    split = (first_mid + last_mid) // 2                # де гілка відходить від стовбура
+                    geom["v"].append((conn, first_mid, last_mid))
+                    geom["h"].append((trunk_x, conn, split))
+                    tip = own_x + GUTTER + COND_IND
+                    for m in members:
+                        geom["h"].append((conn, tip - 17, mid_of(m)))
+                        geom["arrows"].append((tip - 28, mid_of(m)))
+                    anchor = split
+                    for m in members:
+                        if m.children:
+                            visit(m.children, depth + 1, mid_of(m))
+                    i += len(members)
+                else:
+                    y = mid_of(a)
+                    geom["h"].append((trunk_x, own_x + GUTTER - 17, y))
+                    geom["arrows"].append((own_x + GUTTER - 28, y))
+                    anchor = y
+                    if a.children:
+                        visit(a.children, depth + 1, y)
+                    i += 1
+            end = total if depth == 0 else anchor
+            if end > start:
+                geom["v"].append((trunk_x, start, end))
+
+        visit(self.actions, 0, 0)
+        return geom
+
+    @staticmethod
+    def _card_mid() -> int:
+        return 10 + (theme.ACT_H - 6 - 10) // 2          # середина картки по вертикалі в межах рядка
+
+    def _gutter(self, row: dict, rows: list[dict], item_h: int, mid: int) -> ft.Control:
+        """Лінії гілок ліворуч від картки: уривок спільної геометрії дерева, що потрапляє в цей рядок."""
+        geom = rows[0].get("_geom")
+        if geom is None:
+            geom = rows[0]["_geom"] = self._geometry(rows)
+        top, bottom = row["top"], row["top"] + item_h
         layers: list[ft.Control] = []
-        for level in range(depth):                    # стовбури предків
-            if level == 0 or not lasts[level]:
-                layers.append(ft.Container(content=self._trunk(item_h), left=level * IND, top=0))
-        own_x = depth * IND
-        full = depth == 0 or not lasts[depth]
-        layers.append(ft.Container(content=self._trunk(item_h if full else mid),
-                                   left=own_x, top=0))
-        layers.append(ft.Container(width=GUTTER - 30, height=2, bgcolor=theme.GRAY,
-                                   left=own_x + 13, top=mid - 1))
-        layers.append(ft.Container(content=ft.Icon(Icons.ARROW_RIGHT, color=theme.GRAY, size=22),
-                                   left=own_x + GUTTER - 28, top=mid - 11))
-        if a.children:                                # початок власної гілки
-            layers.append(ft.Container(content=self._trunk(item_h - mid),
-                                       left=(depth + 1) * IND, top=mid))
-        return ft.Container(width=GUTTER + depth * IND, height=item_h, content=ft.Stack(layers))
+        for x, y0, y1 in geom["v"]:
+            lo, hi = max(y0, top), min(y1, bottom)
+            if hi > lo:
+                layers.append(ft.Container(width=2, height=hi - lo, bgcolor=theme.GRAY,
+                                           left=x - 1, top=lo - top))
+        for x0, x1, y in geom["h"]:
+            if top <= y < bottom and x1 > x0:
+                layers.append(ft.Container(width=x1 - x0, height=2, bgcolor=theme.GRAY,
+                                           left=x0, top=y - top - 1))
+        for left, y in geom["arrows"]:
+            if top <= y < bottom:
+                layers.append(ft.Container(content=ft.Icon(Icons.ARROW_RIGHT, color=theme.GRAY, size=22),
+                                           left=left, top=y - top - 11))
+        is_cond = row["action"].type == ACTION_CONDITION
+        width = GUTTER + row["depth"] * IND + (COND_IND if is_cond else 0)
+        return ft.Container(width=width, height=item_h, content=ft.Stack(layers))
 
     def _value_field(self, a: Action, index: int) -> ft.Control:
         if a.type == ACTION_PASTE:
@@ -356,6 +498,18 @@ class EditorView:
                 opacity=1 if enabled else 0.4, on_click=on_click if enabled else None,
                 tooltip=tooltip)
 
+        if a.type == ACTION_CONDITION:        # умова завжди за зображенням і завжди з гілкою
+            return ft.Container(
+                width=MENU_W - 8, padding=pad_sym(8, 8), bgcolor=theme.PEACH,
+                border=border_all(1.5, theme.BLUE), border_radius=14, on_click=lambda e: None,
+                content=ft.Row([
+                    icon_button(Icons.ADD, False, lambda e, act=a: self.add_child(act),
+                                "Додати дочірню дію цієї умови", border=theme.BLUE,
+                                color=theme.BLUE),
+                    ft.Container(expand=True),
+                    icon_button(Icons.CONTENT_COPY, False, lambda e, act=a: self._duplicate(act),
+                                "Дублювати умову (стане ще однією умовою групи)",
+                                border=theme.BLUE, color=theme.BLUE)], spacing=6))
         can_image = a.type != ACTION_DRAG
         buttons: list[ft.Control] = [
             icon_button(Icons.CROP_SQUARE, not a.uses_image,
@@ -401,6 +555,23 @@ class EditorView:
         self.dirty = True
         self.render()
 
+    def append_condition_after(self, a: Action) -> None:
+        """Єдине «+» групи умов: ще одна умова в кінці групи (зі своєю гілкою дій)."""
+        found = find_action_list(self.actions, a.id)
+        if found is None:
+            return
+        source, index = found
+        source.insert(index + 1, self._new_condition(a.group))
+        self.dirty = True
+        self.render()
+
+    @staticmethod
+    def _new_condition(group: str) -> Action:
+        condition = Action()
+        condition.set_type(ACTION_CONDITION)
+        condition.group = group
+        return condition
+
     def _duplicate(self, a: Action) -> None:
         """Дублікат одразу під дією (разом з її гілкою; id нові, маркер зсунутий, щоб не збігався)."""
         found = find_action_list(self.actions, a.id)
@@ -429,7 +600,7 @@ class EditorView:
         self.render()
         return len(list(walk_actions(actions)))
     def _set_locator(self, a: Action, locator: str) -> None:
-        if a.locator == locator:
+        if a.locator == locator or a.type == ACTION_CONDITION:
             return
         if locator == LOCATOR_MARKER and a.children:
             self.app.ask(f"Гілка дій ({len(list(walk_actions(a.children)))}) буде видалена, "
@@ -489,6 +660,26 @@ class EditorView:
     def selected_actions(self) -> list[Action]:
         return [a for a in walk_actions(self.actions) if a.id in self.checked]
 
+    def apply_confidence(self, value) -> int:
+        """Точність пошуку зображення для виділених дій, які шукають елемент за зображенням."""
+        chosen = [a for a in self.selected_actions() if a.uses_image]
+        for a in chosen:
+            a.confidence = value
+        if chosen:
+            self.dirty = True
+            self.render()
+        return len(chosen)
+
+    def apply_delay(self, delay_ms) -> int:
+        """Власна затримка (мс) для виділених дій; None - повернути загальну."""
+        chosen = self.selected_actions()
+        for a in chosen:
+            a.delay_ms = delay_ms
+        if chosen:
+            self.dirty = True
+            self.render()
+        return len(chosen)
+
     def apply_control(self, mode: str) -> int:
         chosen = self.selected_actions()
         for a in chosen:
@@ -526,11 +717,24 @@ class EditorView:
     def _set_type(self, a: Action, kind: str) -> None:
         had_second = a.type == ACTION_DRAG
         if kind == ACTION_DRAG and (a.uses_image and a.children):
-            self.app.status("Перенос не працює із зображенням: спершу прибери гілку "
+            self.app.status("Перенесення не працює із зображенням: спершу прибери гілку "
                             "або перейди на рухомий квадрат.", error=True)
+            return
+        was_condition = a.type == ACTION_CONDITION
+        if was_condition and kind != ACTION_CONDITION and a.children:
+            self.app.status("У умови є гілка дій: спершу видали її дочірні дії.", error=True)
             return
         a.set_type(kind)
         self.type_open.discard(a.id)
+        if kind == ACTION_CONDITION and not was_condition:
+            # стрілка роздвоюється: поруч одразу з'являється друга умова тієї ж групи
+            found = find_action_list(self.actions, a.id)
+            if found is not None:
+                source, index = found
+                source.insert(index + 1, self._new_condition(a.group))
+            self.visible.discard(a.id)
+            self.app.markers.remove(f"{a.id}:0")
+            self.app.markers.remove(f"{a.id}:1")
         if had_second and kind != ACTION_DRAG:
             self.app.markers.remove(f"{a.id}:1")
         if kind == ACTION_KEY:
@@ -737,7 +941,8 @@ class EditorView:
             number = next(numbers)
             if a.type == ACTION_KEY or a.uses_image:
                 continue
-            if self._marker_seen.get(a.id) == (number, a.type, a.uses_image):
+            if self._marker_seen.get(a.id) == (number, a.type, a.uses_image) and \
+                    markers.known(f"{a.id}:0"):
                 continue                              # маркер уже створено й підписано - нічого не робимо
             self._marker_seen[a.id] = (number, a.type, a.uses_image)
             markers.ensure(f"{a.id}:0", str(number), a.x, a.y, self._on_move_factory(a, False))
@@ -769,7 +974,22 @@ class EditorView:
             content=ft.Stack([
                 ft.Container(content=self._trunk(4), left=0, top=0),
                 ft.Container(content=plus, left=0, top=4),
+                ft.Container(content=self._select_all_button(), left=GUTTER + 4, top=8),
             ]))
+
+    def _select_all_button(self) -> ft.Control:
+        everything = bool(self.actions) and all(a.id in self.checked for a in walk_actions(self.actions))
+        return widgets.text_button("Зняти виділення" if everything else "Виділити всі",
+                                   lambda e: self.select_all(), compact=True)
+
+    def select_all(self) -> None:
+        """Виділяє всі дії (разом із гілками); якщо вже виділені всі - знімає виділення."""
+        ids = {a.id for a in walk_actions(self.actions)}
+        if not ids:
+            return
+        self.checked = set() if ids <= self.checked else set(ids)
+        self.render()
+        self.app.refresh_settings()
 
     # ------ результат для збереження / запуску
     def as_template(self) -> Template:

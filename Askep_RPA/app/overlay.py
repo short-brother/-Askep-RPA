@@ -11,6 +11,7 @@ import threading
 from typing import Callable, Optional
 
 MARKER_SIZE = 44                      # сторона квадрата
+MARKER_ALPHA = 0.65                    # прозорість рухомих квадратів (1 - непрозорі)
 MARKER_W = MARKER_SIZE
 MARKER_H = MARKER_SIZE + MARKER_SIZE // 2   # квадрат + «промені» до точки (кут 90°)
 TRANSPARENT = "#010203"
@@ -124,6 +125,10 @@ class _Marker:
             self.win.attributes("-transparentcolor", TRANSPARENT)   # Windows
         except Exception:
             pass
+        try:
+            self.win.attributes("-alpha", MARKER_ALPHA)             # напівпрозорий квадрат
+        except Exception:
+            pass
         self.win.configure(bg=TRANSPARENT)
         self.canvas = tk.Canvas(self.win, width=MARKER_W, height=MARKER_H,
                                 bg=TRANSPARENT, highlightthickness=0, cursor="fleur")
@@ -137,13 +142,11 @@ class _Marker:
     def _draw(self) -> None:
         c, s = self.canvas, MARKER_SIZE
         c.delete("all")
-        r = 9  # заокруглення кутів
-        pts = [r, 1, s - r, 1, s - 1, 1, s - 1, r, s - 1, s - r, s - 1, s - 1,
-               s - r, s - 1, r, s - 1, 1, s - 1, 1, s - r, 1, r, 1, 1]
-        c.create_polygon(pts, smooth=True, fill="white", outline=BLUE, width=2)
-        # промені: з нижніх кутів до точки внизу по центру (прямий кут)
-        c.create_line(1, s - 1, s // 2, MARKER_H - 1, s - 1, s - 1,
-                      fill=BLUE, width=2, joinstyle="miter")
+        # один суцільний контур «шпильки»: квадрат і трикутник-вістря без згладжування,
+        # тож гілки внизу сходяться рівно в точці й не викривлюються
+        c.create_polygon(1, 1, s - 1, 1, s - 1, s - 1, s // 2, MARKER_H - 1, 1, s - 1,
+                         fill="white", outline=BLUE, width=2, joinstyle="miter")
+        c.create_line(1, s - 1, s - 1, s - 1, fill=BLUE, width=2)      # нижня сторона квадрата
         c.create_text(s // 2, s // 2, text=self.label, fill="black",
                       font=("Segoe UI", 14, "bold"))
 
@@ -202,9 +205,14 @@ class Markers:
     def __init__(self, host: TkHost):
         self.host = host
         self._items: dict[str, _Marker] = {}
+        self._known: set[str] = set()         # ключі, про які вже подано завдання (читається з потоку інтерфейсу)
+
+    def known(self, key: str) -> bool:
+        return key in self._known
 
     def ensure(self, key: str, label: str, x: Optional[int], y: Optional[int],
                on_move: Callable[[int, int], None]) -> None:
+        self._known.add(key)
         def job():
             marker = self._items.get(key)
             if marker is None:
@@ -236,6 +244,7 @@ class Markers:
         self.host.post(lambda: self._items[key].set_label(label) if key in self._items else None)
 
     def remove(self, key: str) -> None:
+        self._known.discard(key)
         def job():
             marker = self._items.pop(key, None)
             if marker is not None:
@@ -249,6 +258,7 @@ class Markers:
         self.host.post(job)
 
     def clear(self) -> None:
+        self._known.clear()
         def job():
             for marker in self._items.values():
                 marker.destroy()

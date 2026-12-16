@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 if not exist ".venv\Scripts\python.exe" (
-    echo Не знайдено .venv. Спочатку створіть середовище Python та встановіть requirements-build.txt.
+    echo Не знайдено .venv. Спочатку створіть середовище й встановіть requirements-build.txt.
     pause
     exit /b 1
 )
@@ -18,11 +18,20 @@ if errorlevel 1 (
 
 ".venv\Scripts\flet.exe" pack main.py --name "Askep RPA" --product-name "Askep RPA" --file-description "Askep RPA desktop app" --add-data "assets:assets" --yes
 if errorlevel 1 (
-    echo Збірка завершилася з помилкою.
+    echo Збірка Askep RPA завершилася з помилкою.
+    pause
+    exit /b 1
+)
+
+".venv\Scripts\pyinstaller.exe" --onefile --noconsole --name Uninstall --distpath dist --workpath build\uninstall --specpath build\uninstall --noconfirm Uninstall.py
+if errorlevel 1 (
+    echo Збірка Uninstall завершилася з помилкою.
     pause
     exit /b 1
 )
 
 echo.
-echo Готово: dist\Askep RPA.exe
+echo Готово:
+echo dist\Askep RPA.exe
+echo dist\Uninstall.exe
 pause

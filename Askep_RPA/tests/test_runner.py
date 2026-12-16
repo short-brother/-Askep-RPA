@@ -27,7 +27,8 @@ class FakeBackend(Backend):
     def key(self, key):
         self._add(("key", key))
 
-    def locate(self, image_b64):
+    def locate(self, image_b64, confidence=None):
+        self.last_confidence = confidence
         self.locates = getattr(self, "locates", 0) + 1
         found = getattr(self, "found_after", {}).get(image_b64)
         if found is not None and self.locates >= found[0]:

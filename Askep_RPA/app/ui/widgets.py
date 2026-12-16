@@ -1,6 +1,8 @@
 """Дрібні повторювані елементи інтерфейсу: квадратні кнопки, картка з «біркою», Старт/Стоп."""
 from __future__ import annotations
 
+import itertools
+
 import flet as ft
 
 from app.ui import theme
@@ -94,10 +96,8 @@ class StartStop:
     """Кнопки «Тестовий запуск 🟡» (лише в редакторі) і «Старт 🟢\\ Стоп 🔴» у правому нижньому куті."""
 
     def __init__(self, on_start, on_stop, on_test=None):
-        self._start_label = ft.Text("Старт", size=14, color=theme.TEXT,
-                                     weight=ft.FontWeight.BOLD)
-        self._stop_label = ft.Text("Стоп", size=14, color=theme.TEXT,
-                                     weight=ft.FontWeight.BOLD)
+        self._start_label = ft.Text("Старт", size=14, color=theme.TEXT, weight=ft.FontWeight.BOLD)
+        self._stop_label = ft.Text("Стоп", size=14, color=theme.TEXT, weight=ft.FontWeight.BOLD)
         start = ft.Container(content=ft.Row([self._start_label, dot(theme.GREEN)], spacing=6),
                              on_click=on_start, ink=True, padding=pad_sym(6, 4),
                              border_radius=6, tooltip="Запустити (далі натисни Enter)")
@@ -105,12 +105,11 @@ class StartStop:
                             on_click=on_stop, ink=True, padding=pad_sym(6, 4),
                             border_radius=6, tooltip="Зупинити (також клавіша F8)")
         main_box = ft.Container(
-            content=ft.Row([start, ft.Text("\\", size=16, color=theme.TEXT), stop], spacing=2),
+            content=ft.Row([start, ft.Text("\\", size=16, color=theme.TEXT, weight=ft.FontWeight.BOLD), stop], spacing=2),
             bgcolor=theme.PEACH, border=border_all(1, "black"), border_radius=8,
             padding=pad_sym(horizontal=8, vertical=0), height=BUTTON_H, alignment=center())
         self.test_box = ft.Container(
-            content=ft.Row([ft.Text("Тестовий запуск", size=14, color=theme.TEXT, 
-                                    weight=ft.FontWeight.BOLD),
+            content=ft.Row([ft.Text("Тестовий запуск", size=14, color=theme.TEXT, weight=ft.FontWeight.BOLD),
                             dot(theme.YELLOW)], spacing=8),
             bgcolor=theme.PEACH, border=border_all(1, "black"), border_radius=8, ink=True,
             padding=pad_sym(horizontal=12, vertical=0), height=BUTTON_H, alignment=center(),
@@ -129,12 +128,7 @@ class StartStop:
             pass
 
     def set_running(self, running: bool) -> None:
-        self._start_label.weight = ft.FontWeight.NORMAL if running else ft.FontWeight.BOLD
-        self._stop_label.weight = ft.FontWeight.BOLD if running else ft.FontWeight.NORMAL
-        try:
-            self.control.update()
-        except Exception:
-            pass
+        pass                                  # підписи завжди жирні (за побажанням), стан видно за мітками й напису внизу
 
 
 def dots_button(on_click, active=False, tooltip="Налаштування дії"):
@@ -182,16 +176,36 @@ def drag_handle(index: int):
     return icon
 
 
+_key_counter = itertools.count(1)
+
+
+def item_key(base: str) -> str:
+    """Ключ елемента списку, унікальний для кожної перебудови. Якщо ключі повторюються між старим і новим
+    деревом, Flet «латає» старі елементи замість створення нових, і частина шаблонів лишається невидимою,
+    хоча місце під них у списку є (так виглядали «стрибаючі» шаблони)."""
+    return f"{base}#{next(_key_counter)}"
+
+
+def _ignore_scroll(e) -> None:
+    return None
+
+
 def reorderable(items, on_reorder, height):
     """Список з перестановкою; висота відома заздалегідь (усі рядки мають фіксовану висоту)."""
     view = ft.ReorderableListView(
         controls=items, on_reorder=on_reorder,
         show_default_drag_handles=not handles_supported(), height=max(1, height))
-    for name, value in (("auto_scroll_if_necessary", False),):
+    for name, value in (("auto_scroll_if_necessary", False), ("primary", False)):
         try:                      # вкладений список не повинен сам прокручуватись і зміщувати перелік
             setattr(view, name, value)
         except Exception:
             pass
+    try:
+        # власний контролер прокрутки: інакше вкладений список чіпляється до головного (PrimaryScrollController),
+        # ділить із ним зміщення - і шаблони «їздять» вниз-вгору
+        view.on_scroll = _ignore_scroll
+    except Exception:
+        pass
     return view
 
 

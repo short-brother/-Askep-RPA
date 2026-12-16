@@ -183,7 +183,7 @@ class MainView:
         parts = [ft.Row([gutter, card], spacing=0, vertical_alignment=ft.CrossAxisAlignment.START)]
         if _show_children(node):
             parts.append(self._block(node, numbers, theme.ROOT_X + self.root_w, with_plus=True))
-        return ft.Container(key=node.id, height=self._root_height(node),
+        return ft.Container(key=widgets.item_key(node.id), height=self._root_height(node),
                             content=ft.Column(parts, spacing=0))
 
     def _block(self, parent: Template, numbers: dict, avail: int, with_plus: bool) -> ft.Control:
@@ -204,7 +204,7 @@ class MainView:
         if trunk_h > 0:
             layers.append(ft.Container(content=self._trunk(trunk_h), left=0, top=0))
         if shown:
-            items = [ft.Container(key=c.id, height=_count_rows(c) * theme.ROW,
+            items = [ft.Container(key=widgets.item_key(c.id), height=_count_rows(c) * theme.ROW,
                                   content=self._child_row(c, numbers, avail, i))
                      for i, c in enumerate(shown)]
             layers.append(ft.Container(

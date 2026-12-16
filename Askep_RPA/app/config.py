@@ -1,14 +1,10 @@
 """Спільні налаштування проєкту: шляхи, ліміти, посилання."""
-import os
 import sys
 from pathlib import Path
 
-APP_NAME = "Askep RPA"
-
 if getattr(sys, "frozen", False):
-    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
-    BASE_DIR = Path(os.environ.get("LOCALAPPDATA") or
-                    Path.home() / "AppData" / "Local") / APP_NAME
+    BASE_DIR = Path(sys.executable).resolve().parent
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
 else:
     BASE_DIR = Path(__file__).resolve().parent.parent
     RESOURCE_DIR = BASE_DIR
@@ -18,7 +14,9 @@ TEMPLATES_DIR = BASE_DIR / "templates"          # тут лежать файли
 DEFAULT_LIBRARY = TEMPLATES_DIR / "templates.json"
 SETTINGS_FILE = BASE_DIR / "settings.json"      # локальні налаштування цього комп'ютера
 
-# Посилання на сайт-довідник (кнопка «?» у налаштуваннях). Встав сюди адресу свого сайту.
+APP_NAME = "Askep RPA"
+
+# Посилання на сайт-довідник (кнопка «?» у налаштуваннях). 
 HELP_URL = "https://short-brother.github.io/-Askep-RPA/"
 
 # Клавіші керування
@@ -40,3 +38,5 @@ MAX_TEMPLATE_NAME = 120
 MODE_EMERGENCY = "emergency"
 MODE_MANUAL = "manual"
 
+# --- пошук зображень
+CONFIDENCE = 0.9          # точність за замовчуванням (0.1-1.0); у кожної дії може бути своя

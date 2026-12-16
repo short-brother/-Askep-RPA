@@ -6,7 +6,7 @@ import traceback
 
 import flet as ft
 
-from app import config
+from app import config, winutil
 from app.engine.backend import BackendError, PyAutoGuiBackend
 from app.engine.keys import KeyWatcher
 from app.engine.runner import Runner
@@ -431,6 +431,37 @@ class AskepRPA:
         if self.settings_panel.control.visible:
             self.settings_panel.refresh()
 
+    def apply_confidence(self, value) -> None:
+        """Confidence (точність пошуку зображення) для виділених дій із зображенням; None - стандартна."""
+        editor = self.editor
+        if editor is None:
+            return
+        count = editor.apply_confidence(value)
+        if not count:
+            self.status("Серед виділених немає дій із зображенням.", error=True)
+            return
+        if value is None:
+            self.status(f"Для {plural_actions(count)} повернено стандартний confidence "
+                        f"({config.CONFIDENCE:g}).")
+        else:
+            self.status(f"Для {plural_actions(count)} confidence = {value:g}.")
+        self.refresh_settings()
+
+    def apply_delay(self, delay_ms) -> None:
+        """Власна затримка для виділених у редакторі дій (None - повернути загальну)."""
+        editor = self.editor
+        if editor is None:
+            return
+        count = editor.apply_delay(delay_ms)
+        if not count:
+            self.status("Спершу виділи дії (квадрат із хрестиком праворуч від картки).", error=True)
+            return
+        if delay_ms is None:
+            self.status(f"Для {plural_actions(count)} повернено загальну затримку.")
+        else:
+            self.status(f"Для {plural_actions(count)} затримка перед дією: {delay_ms} мс.")
+        self.refresh_settings()
+
     def apply_control(self, mode: str) -> None:
         """Режим контролю для виділених у редакторі дій."""
         editor = self.editor
@@ -744,6 +775,7 @@ class AskepRPA:
             self.status("Адаптацію скасовано, координати не змінено.")
             return
         by_id = {a.id: a for a in walk_actions(editor.actions)}
+        changed: set[str] = set()
         for key, (x, y) in result.items():
             action_id, which = key.split(":")
             action = by_id.get(action_id)
@@ -755,8 +787,16 @@ class AskepRPA:
                 action.x2, action.y2 = x, y
             self.markers.remove(f"{action_id}:0")
             self.markers.remove(f"{action_id}:1")
+            changed.add(action_id)
         editor.dirty = True
+        if self.host.available:                       # нові квадрати одразу видно - виходити з шаблону не треба
+            editor.visible.update(changed)
         editor.render()
+        if self.host.available:
+            for action_id in changed:
+                self.markers.set_visible(f"{action_id}:0", True)
+                if by_id[action_id].type == ACTION_DRAG:
+                    self.markers.set_visible(f"{action_id}:1", True)
         self.status("Координати змінено. Перевір їх оком (👁) і натисни «Зберегти».")
 
     # ------------------------------------------------------------ запис шаблону
@@ -814,7 +854,15 @@ class AskepRPA:
             window_set(self.page, "always_on_top", True)
             self.page.update()
             window_set(self.page, "always_on_top", False)
-        self.page.update()
+        try:
+            self.page.update()
+        except Exception:
+            log.debug("page.update під час згортання не вдалося", exc_info=True)
+        # напряму через Windows: стан Flet міг розійтись зі справжнім станом вікна
+        if value:
+            winutil.minimize(config.APP_NAME)
+        else:
+            winutil.restore(config.APP_NAME)
 
     def _on_run_event(self, kind: str, data: dict) -> None:
         total = data.get("total", 0)
@@ -833,6 +881,8 @@ class AskepRPA:
             return
         if kind in ("step", "skipped"):
             self.hud.hide()
+            if kind == "step" and winutil.ensure_hidden(config.APP_NAME):
+                log.info("Вікно програми було на передньому плані - згорнуто перед дією")
             return
         self.hud.hide()
         self._minimize(False)

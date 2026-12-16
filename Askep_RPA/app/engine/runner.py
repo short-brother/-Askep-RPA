@@ -18,7 +18,8 @@ from typing import Callable, Optional
 
 from app import config
 from app.engine.backend import Backend, BackendError
-from app.models import CONTROL_MANUAL, Action, count_actions
+from app.models import (ACTION_CONDITION, CONTROL_MANUAL, Action, condition_group,
+                        count_actions)
 
 log = logging.getLogger(__name__)
 
@@ -157,11 +158,67 @@ class Runner:
         if kind == SKIP_PLAIN and in_branch:
             raise _SkipBranch()                 # решта гілки пропускається
 
+    def _run_condition(self, members: list[Action], in_branch: bool) -> None:
+        """«Умова»: чекаємо, поки на екрані з'явиться елемент однієї з умов групи. Виконується гілка
+        саме цієї умови, гілки інших умов пропускаються. Space / F7 пропускає всю групу."""
+        first = members[0]
+        if first.delay_ms is not None:
+            skip = self._sleep(first.delay_ms / 1000)
+            if skip:
+                self._skip_condition(members, skip, in_branch)
+                return
+        clear = getattr(self._keys, "clear_skip", None)
+        if clear:
+            clear()
+        self._emit("searching", done=self._done, total=self._total, action=first)
+        chosen: Optional[Action] = None
+        while chosen is None:
+            self._check_stop()
+            kind = self._consume_skip()
+            if kind:
+                self._skip_condition(members, kind, in_branch)
+                return
+            for member in members:
+                if self._backend.locate(member.image, member.confidence) is not None:
+                    chosen = member
+                    break
+            else:
+                if self._stop.wait(self._search_interval):
+                    raise _Stopped()
+        log.info("Умова: з'явився елемент умови %s (гілка з %d дій)", chosen.id[:6],
+                 count_actions(chosen.children))
+        for member in members:                 # лічильник: самі умови та пропущені гілки теж «виконані»
+            self._done += 1
+            if member is not chosen:
+                self._done += count_actions(member.children)
+        self._emit("step", index=self._done, total=self._total, action=chosen)
+        self._delay_due = True
+        try:
+            self._execute(chosen.children, True)
+        except _SkipBranch:
+            pass
+
+    def _skip_condition(self, members: list[Action], kind: int, in_branch: bool) -> None:
+        for member in members:
+            self._done += 1 + count_actions(member.children)
+        self._skipped(kind, in_branch, members[0])
+
     def _execute(self, actions: list[Action], in_branch: bool = False) -> None:
-        for action in actions:
+        index = 0
+        while index < len(actions):
+            action = actions[index]
+            if action.type == ACTION_CONDITION:
+                members = condition_group(actions, index)
+                index += len(members)
+                self._check_stop()
+                self._run_condition(members, in_branch)
+                continue
+            index += 1
             self._check_stop()
             skip = SKIP_NONE
-            if self._delay_due and not action.uses_image:
+            if action.delay_ms is not None:                 # власна затримка дії (виділені дії в редакторі)
+                skip = self._sleep(action.delay_ms / 1000)
+            elif self._delay_due and not action.uses_image:
                 skip = self._sleep(self._step_delay)        # загальна затримка між діями
             self._delay_due = False
             if not skip and action.control == CONTROL_MANUAL:
@@ -203,7 +260,7 @@ class Runner:
             kind = self._consume_skip()
             if kind:
                 return None, kind
-            point = self._backend.locate(action.image)
+            point = self._backend.locate(action.image, action.confidence)
             if point is not None:
                 log.info("Елемент знайдено: %s", point)
                 return point, SKIP_NONE

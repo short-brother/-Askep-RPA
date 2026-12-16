@@ -11,8 +11,9 @@ from typing import Iterator, Optional
 
 ACTION_CLICK = "click"    # Клацання
 ACTION_PASTE = "paste"    # Вставлення тексту
-ACTION_DRAG = "drag"      # Перенос / Скролінг (затиснути в одній точці, відпустити в іншій)
+ACTION_DRAG = "drag"      # Перенесення (затиснути в одній точці, відпустити в іншій)
 ACTION_KEY = "key"        # натискання клавіші (Backspace, =, Enter, ctrl+a ...)
+ACTION_CONDITION = "condition"   # Умова: гілка дочірніх дій виконується, коли з'явився її елемент
 
 
 LOCATOR_MARKER = "marker"    # координати задає рухомий квадрат
@@ -23,16 +24,18 @@ CONTROL_MANUAL = "manual"         # перед групою таких дій п
 ACTION_TITLES = {
     ACTION_CLICK: "Клацання",
     ACTION_PASTE: "Вставлення",
-    ACTION_DRAG: "Перенос / Скролінг",
+    ACTION_DRAG: "Перенесення",
     ACTION_KEY: "Натискання клавіші",
+    ACTION_CONDITION: "Умова",
 }
 
 # Коротші назви для кнопок вибору типу (щоб усі чотири вміщались у рядок)
 ACTION_SHORT_TITLES = {
     ACTION_CLICK: "Клацання",
     ACTION_PASTE: "Вставлення",
-    ACTION_DRAG: "Перенос / Скролінг",
+    ACTION_DRAG: "Перенесення",
     ACTION_KEY: "Клавіша",
+    ACTION_CONDITION: "Умова",
 }
 
 _KEY_ALIASES = {
@@ -101,6 +104,9 @@ class Action:
     branch: bool = False                  # чи є гілка дочірніх дій (лише з locator = image)
     children: list = field(default_factory=list)   # дії гілки: виконуються, коли елемент з'явився
     control: str = CONTROL_EMERGENCY      # режим контролю саме цієї дії
+    delay_ms: Optional[int] = None        # власна затримка ПЕРЕД дією (мс); None - загальна з налаштувань
+    confidence: Optional[float] = None    # точність пошуку зображення (0.1-1.0); None - config.CONFIDENCE
+    group: str = ""                       # «Умова»: спільний id сусідніх умов однієї групи
 
     @property
     def uses_image(self) -> bool:
@@ -123,12 +129,22 @@ class Action:
             self.text = ""
         if new_type != ACTION_KEY:
             self.key = ""
+        if new_type == ACTION_CONDITION:
+            self.locator = LOCATOR_IMAGE           # умова завжди визначається за зображенням
+            self.branch = True                     # і завжди має гілку дочірніх дій
+            self.x = self.y = None
+            if not self.group:
+                self.group = new_id()
+        else:
+            self.group = ""
 
     def set_locator(self, locator: str) -> None:
         if locator not in (LOCATOR_MARKER, LOCATOR_IMAGE):
             raise ValueError(f"Невідомий спосіб координат: {locator}")
         if locator == LOCATOR_IMAGE and self.type == ACTION_DRAG:
             raise ValueError("Для переносу зображення не підтримується")
+        if locator == LOCATOR_MARKER and self.type == ACTION_CONDITION:
+            raise ValueError("Умова працює лише за зображенням")
         self.locator = locator
         if locator == LOCATOR_MARKER:
             self.branch = False                   # гілка існує лише за умови «зображення»
@@ -144,6 +160,10 @@ class Action:
                 found.append(f"невідома клавіша «{self.key}»")
             if self.uses_image and not self.image:
                 found.append("не додано зображення елемента")
+            return found
+        if self.type == ACTION_CONDITION:
+            if not self.image:
+                found.append("не додано зображення елемента, за появою якого виконується умова")
             return found
         if self.type == ACTION_PASTE and not self.text.strip():
             found.append("не вказано текст для вставлення (без нього дія лише клацає)")
@@ -163,7 +183,8 @@ class Action:
             "id": self.id, "name": self.name, "type": self.type, "text": self.text,
             "key": self.key, "x": self.x, "y": self.y, "x2": self.x2, "y2": self.y2,
             "locator": self.locator, "image": self.image, "branch": self.branch,
-            "control": self.control, "children": [c.to_dict() for c in self.children],
+            "control": self.control, "delay_ms": self.delay_ms, "confidence": self.confidence, "group": self.group,
+            "children": [c.to_dict() for c in self.children],
         }
 
     @classmethod
@@ -173,6 +194,7 @@ class Action:
         if removed:
             kind = ACTION_CLICK
             data = {**data, "children": [], "branch": False}
+        is_condition = kind == ACTION_CONDITION
         return cls(
             id=str(data.get("id") or new_id()),
             name=str(data.get("name") or ""),
@@ -181,10 +203,14 @@ class Action:
             key=str(data.get("key") or ""),
             x=_int_or_none(data.get("x")), y=_int_or_none(data.get("y")),
             x2=_int_or_none(data.get("x2")), y2=_int_or_none(data.get("y2")),
-            locator=LOCATOR_IMAGE if data.get("locator") == LOCATOR_IMAGE else LOCATOR_MARKER,
+            locator=LOCATOR_IMAGE if (is_condition or data.get("locator") == LOCATOR_IMAGE)
+            else LOCATOR_MARKER,
             image=str(data.get("image") or ""),
-            branch=bool(data.get("branch", False)),
+            branch=True if is_condition else bool(data.get("branch", False)),
+            group=str(data.get("group") or (new_id() if is_condition else "")),
             control=CONTROL_MANUAL if data.get("control") == CONTROL_MANUAL else CONTROL_EMERGENCY,
+            delay_ms=_delay_or_none(data.get("delay_ms")),
+            confidence=_confidence_or_none(data.get("confidence")),
             children=[Action.from_dict(c) for c in data.get("children", [])
                       if isinstance(c, dict)] if isinstance(data.get("children", []), list) else [],
         )
@@ -207,6 +233,8 @@ class Action:
             kind = f"Вставлення: «{body}»" if body else "Вставлення"
         elif self.type == ACTION_KEY:
             kind = f"Клавіша: {self.key}" if self.key else "Клавіша"
+        elif self.type == ACTION_CONDITION:
+            kind = "Умова"
         else:
             kind = ACTION_SHORT_TITLES.get(self.type, self.type)
         where = "за зображенням" if self.uses_image else (
@@ -222,6 +250,20 @@ def _screen_or_none(value) -> Optional[tuple[int, int]]:
         except (TypeError, ValueError):
             return None
     return None
+
+
+def _confidence_or_none(value):
+    try:
+        return None if value is None else min(1.0, max(0.1, round(float(value), 2)))
+    except (TypeError, ValueError):
+        return None
+
+
+def _delay_or_none(value):
+    try:
+        return None if value is None else max(0, int(value))
+    except (TypeError, ValueError):
+        return None
 
 
 def _int_or_none(value) -> Optional[int]:
@@ -242,13 +284,45 @@ def count_actions(actions: list[Action]) -> int:
     return sum(1 for _ in walk_actions(actions))
 
 
+def condition_group(items: list[Action], index: int) -> list[Action]:
+    """Усі сусідні умови однієї групи, до якої належить items[index] (у порядку розміщення)."""
+    first = items[index]
+    if first.type != ACTION_CONDITION:
+        return [first]
+    start = index
+    while start > 0 and _same_group(items[start - 1], first):
+        start -= 1
+    end = index
+    while end + 1 < len(items) and _same_group(items[end + 1], first):
+        end += 1
+    return items[start:end + 1]
+
+
+def _same_group(a: Action, b: Action) -> bool:
+    return a.type == ACTION_CONDITION and b.type == ACTION_CONDITION and a.group == b.group
+
+
 def slot_numbers(actions: list[Action]) -> list[int]:
     """Номер першого квадрата кожної дії (у порядку walk_actions):
-    [клік, перенос, клік] -> [1, 2, 4]."""
-    numbers, current = [], 1
-    for action in walk_actions(actions):
-        numbers.append(current)
-        current += action.slots
+    [клік, перенос, клік] -> [1, 2, 4]. Усі умови однієї групи мають один спільний номер."""
+    numbers: list[int] = []
+    current = 1
+
+    def visit(items: list[Action]) -> None:
+        nonlocal current
+        previous: Optional[Action] = None
+        shared = 0
+        for action in items:
+            if previous is not None and _same_group(previous, action):
+                numbers.append(shared)                   # ще одна умова тієї ж групи
+            else:
+                shared = current
+                numbers.append(current)
+                current += action.slots
+            previous = action
+            visit(action.children)
+
+    visit(actions)
     return numbers
 
 
